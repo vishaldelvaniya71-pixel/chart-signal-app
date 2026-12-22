@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chart Signal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2457c5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chart Signal">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#eef1f5;--surface:#fff;--text:#1a2230;--muted:#5d6878;--line:#d5dbe4;
+  --buy:#0a7d5a;--sell:#c4322b;--wait:#8a6a00;--accent:#2457c5;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141a24;--surface:#1c2431;--text:#e6ebf3;--muted:#98a4b6;--line:#2e3a4d;
+  --buy:#38c999;--sell:#ff6b63;--wait:#e0b94a;--accent:#7aa2ff;color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#141a24;--surface:#1c2431;--text:#e6ebf3;--muted:#98a4b6;--line:#2e3a4d;
+  --buy:#38c999;--sell:#ff6b63;--wait:#e0b94a;--accent:#7aa2ff;color-scheme:dark;}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px}
+h2{font-size:1.05rem;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 20px;font-size:.95rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+label{display:block;font-weight:600;margin-bottom:6px}
+textarea,input[type=text],input[type=password]{width:100%;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:10px}
+textarea{min-height:130px;resize:vertical}
+input[type=text],input[type=password]{font:16px system-ui,sans-serif}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button,.file{font:inherit;font-weight:600;border-radius:6px;padding:9px 14px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=file]{display:none}
+.hint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
+.err{color:var(--sell);font-weight:600;margin-top:10px}
+.verdict{font-size:2rem;font-weight:800;margin:0}
+.verdict.BUY{color:var(--buy)}.verdict.SELL{color:var(--sell)}.verdict.WAIT{color:var(--wait)}
+.final{margin:4px 0 0;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.cell{border:1px solid var(--line);border-radius:8px;padding:10px}
+.cell b{display:block;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.cell span{color:var(--muted);font-size:.82rem}
+ul{margin:8px 0 0;padding-left:20px}
+li{margin:3px 0}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;min-width:480px;height:auto}
+.warn{font-size:.85rem;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.tag{display:inline-block;font-weight:800}
+.tag.BULLISH{color:var(--buy)}.tag.BEARISH{color:var(--sell)}.tag.NEUTRAL{color:var(--wait)}
+@media (max-width:420px){.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Chart Signal</h1>
+  <p class="sub">Candle data and world news in, Buy, Sell or Wait out, with stop loss and take profit targets.</p>
+
+  <section class="card" id="setCard">
+    <h2>Settings (ફક્ત News અને Screenshot માટે)</h2>
+    <label for="apiKey">Anthropic API key</label>
+    <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off">
+    <label for="model" style="margin-top:10px">Model</label>
+    <input type="text" id="model" autocomplete="off">
+    <div class="row"><button class="main" id="saveSet">Save</button></div>
+    <p class="hint" id="setMsg">Key ફક્ત તમારા ફોનમાં સેવ થાય છે. News અને Screenshot વાપરો ત્યારે તમારા Anthropic account માંથી થોડો ખરચ થાય છે. Key console.anthropic.com પરથી મળે છે. Candle data નો analysis key વગર ચાલે છે અને ફોન offline પણ ખુલે છે.</p>
+  </section>
+
+  <div class="card" style="padding:12px 16px">
+    <label for="lang" style="margin-bottom:6px">Language for news and screenshot notes</label>
+    <select id="lang" style="font:16px system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text)">
+      <option value="gu" selected>ગુજરાતી (Gujarati)</option>
+      <option value="hi">हिन्दी (Hindi)</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+
+  <section class="card">
+    <label for="data">ડેટા અહીં paste કરો (Paste data here)</label>
+    <textarea id="data" spellcheck="false" placeholder="97250&#10;97410&#10;97380&#10;..."></textarea>
+    <p class="hint"><b>સૌથી સરળ રીત:</b> ફક્ત closing ભાવ, દરેક લીટીમાં એક નંબર, સૌથી જૂનો ભાવ પહેલા. ઓછામાં ઓછા 60 નંબર જોઈએ, 200 હોય તો વધુ સારું. નંબરમાં કોમા (,) ન રાખો. Excel કે Google Sheets માં ભાવનો એક column copy કરીને અહીં paste કરી શકો છો.</p>
+    <p class="hint"><b>વધુ ચોકસાઈ માટે:</b> date,open,high,low,close ફોર્મેટ (CSV) પણ ચાલે છે. ડેટા ન હોય તો નીચે "Chart screenshot" વાપરો, અથવા "Load sample data" દબાવીને app જોઈ લો.</p>
+    <div class="row">
+      <button class="main" id="go">Analyze</button>
+      <label class="file" for="f" style="margin:0">Upload CSV</label>
+      <input type="file" id="f" accept=".csv,.txt">
+      <button id="sample">Load sample data</button>
+    </div>
+    <div id="err" class="err" role="alert"></div>
+  </section>
+
+  <section class="card" id="out" hidden>
+    <p class="verdict" id="verdict"></p>
+    <p class="final" id="final"></p>
+    <div class="grid">
+      <div class="cell"><span>Entry</span><b id="entry"></b></div>
+      <div class="cell"><span>Stop loss (SL)</span><b id="sl"></b></div>
+      <div class="cell"><span>Confidence</span><b id="conf"></b></div>
+      <div class="cell"><span>TP1 (1R)</span><b id="tp1"></b></div>
+      <div class="cell"><span>TP2 (2R)</span><b id="tp2"></b></div>
+      <div class="cell"><span>TP3 (3R)</span><b id="tp3"></b></div>
+    </div>
+    <div class="scroll"><svg id="chart" role="img" aria-label="Candlestick chart with entry, stop loss and take profit levels"></svg></div>
+    <h2 style="margin-top:14px">Why this signal</h2>
+    <ul id="why"></ul>
+    <h2 style="margin-top:14px">Backtest on your data</h2>
+    <p id="bt" style="margin:0"></p>
+    <p class="warn">No tool can give a signal that is always right. This one follows fixed rules and is not financial advice. Use the stop loss on every trade and risk only what you can afford to lose. R means the amount risked: TP2 earns 2R if the stop loss is 1R.</p>
+  </section>
+
+  <section class="card" id="shotCard">
+    <h2>Chart screenshot</h2>
+    <label class="file" for="shotFile" style="display:inline-block;margin:0">Upload screenshot</label>
+    <input type="file" id="shotFile" accept="image/*">
+    <img id="shotPrev" alt="Chart screenshot preview" hidden style="display:block;max-width:100%;max-height:320px;margin-top:10px;border:1px solid var(--line);border-radius:6px">
+    <label for="shotLink" style="margin-top:12px">Chart link (optional)</label>
+    <input type="text" id="shotLink" placeholder="https://www.tradingview.com/...">
+    <p class="hint">The page cannot open links, so the link is only a hint about the asset. The screenshot is what gets analyzed. Show the price axis and candles clearly.</p>
+    <div class="row"><button class="main" id="shotGo">Analyze screenshot</button></div>
+    <div id="shotErr" class="err" role="alert"></div>
+    <div id="shotOut" hidden>
+      <p class="verdict" id="sVerdict" style="margin-top:12px"></p>
+      <p class="final" id="sAsset" style="color:var(--muted)"></p>
+      <div class="grid">
+        <div class="cell"><span>Entry</span><b id="sEntry"></b></div>
+        <div class="cell"><span>Stop loss (SL)</span><b id="sSl"></b></div>
+        <div class="cell"><span>Confidence</span><b id="sConf"></b></div>
+        <div class="cell"><span>TP1</span><b id="sTp1"></b></div>
+        <div class="cell"><span>TP2</span><b id="sTp2"></b></div>
+        <div class="cell"><span>TP3</span><b id="sTp3"></b></div>
+      </div>
+      <ul id="sWhy"></ul>
+      <p class="warn">Prices are read from the image and can be off. Check every level against your chart before trading. This is not financial advice.</p>
+    </div>
+  </section>
+
+  <section class="card" id="newsCard">
+    <h2>World news check</h2>
+    <label for="asset">Asset or market</label>
+    <input type="text" id="asset" placeholder="BTC, Gold, NIFTY 50, EURUSD, Crude oil">
+    <div class="row"><button class="main" id="newsGo">Analyze news</button></div>
+    <p class="hint">Claude searches the latest world and market news for this asset. It takes up to a minute.</p>
+    <div id="newsErr" class="err" role="alert"></div>
+    <div id="newsOut" hidden>
+      <p style="margin:12px 0 0">News sentiment: <span class="tag" id="nTag"></span> <span id="nConf" style="color:var(--muted)"></span></p>
+      <ul id="nList"></ul>
+      <p class="hint" id="nSrcLabel" hidden>Sources</p>
+      <ul id="nSrc"></ul>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ---- LOGIC START ---- */
+function parseCandles(text){
+  const out=[];
+  for(const line of text.trim().split(/\r?\n/)){
+    const r=line.split(/[,\t;]/).map(s=>s.trim());
+    let v;
+    if(r.length>=5) v=r.slice(1,5);
+    else if(r.length===4) v=r;
+    else if(r.length===2) v=[r[1],r[1],r[1],r[1]];
+    else if(r.length===1) v=[r[0],r[0],r[0],r[0]];
+    else continue;
+    if(v.some(s=>s==='')) continue;
+    const n=v.map(Number);
+    if(n.some(z=>!isFinite(z))) continue;
+    out.push({o:n[0],h:n[1],l:n[2],c:n[3]});
+  }
+  return out;
+}
+function ema(a,p){
+  const k=2/(p+1),o=new Array(a.length).fill(NaN);
+  if(a.length<p) return o;
+  let s=0;for(let i=0;i<p;i++)s+=a[i];
+  o[p-1]=s/p;
+  for(let i=p;i<a.length;i++)o[i]=a[i]*k+o[i-1]*(1-k);
+  return o;
+}
+function rsi(c,p=14){
+  const o=new Array(c.length).fill(NaN);
+  let g=0,l=0;
+  for(let i=1;i<=p;i++){const d=c[i]-c[i-1];d>0?g+=d:l-=d;}
+  g/=p;l/=p;
+  o[p]=l===0?100:100-100/(1+g/l);
+  for(let i=p+1;i<c.length;i++){
+    const d=c[i]-c[i-1];
+    g=(g*(p-1)+(d>0?d:0))/p;l=(l*(p-1)+(d<0?-d:0))/p;
+    o[i]=l===0?100:100-100/(1+g/l);
+  }
+  return o;
+}
+function atr(x,p=14){
+  const tr=x.map((k,i)=>i===0?k.h-k.l:Math.max(k.h-k.l,Math.abs(k.h-x[i-1].c),Math.abs(k.l-x[i-1].c)));
+  const o=new Array(x.length).fill(NaN);
+  let s=0;for(let i=0;i<p;i++)s+=tr[i];
+  o[p-1]=s/p;
+  for(let i=p;i<x.length;i++)o[i]=(o[i-1]*(p-1)+tr[i])/p;
+  return o;
+}
+function stoch(x){
+  const raw=i=>{let hh=-Infinity,ll=Infinity;for(let k=i-13;k<=i;k++){hh=Math.max(hh,x[k].h);ll=Math.min(ll,x[k].l);}return hh===ll?50:(x[i].c-ll)/(hh-ll)*100;};
+  const K=i=>(raw(i)+raw(i-1)+raw(i-2))/3,n=x.length-1;
+  return {k:K(n),d:(K(n)+K(n-1)+K(n-2))/3};
+}
+function boll(c){
+  const n=c.length-1,w=c.slice(n-19),m=w.reduce((a,b)=>a+b,0)/20;
+  const sd=Math.sqrt(w.reduce((a,b)=>a+(b-m)*(b-m),0)/20);
+  return sd===0?0.5:(c[n]-(m-2*sd))/(4*sd);
+}
+function adx(x,p=14){
+  const tr=[],pd=[],md=[];
+  for(let i=1;i<x.length;i++){
+    const up=x[i].h-x[i-1].h,dn=x[i-1].l-x[i].l;
+    pd.push(up>dn&&up>0?up:0);md.push(dn>up&&dn>0?dn:0);
+    tr.push(Math.max(x[i].h-x[i].l,Math.abs(x[i].h-x[i-1].c),Math.abs(x[i].l-x[i-1].c)));
+  }
+  let st=0,sp=0,sm=0;
+  for(let i=0;i<p;i++){st+=tr[i];sp+=pd[i];sm+=md[i];}
+  const dx=[];let pdi=0,mdi=0;
+  for(let i=p;i<=tr.length;i++){
+    if(i>p){st=st-st/p+tr[i-1];sp=sp-sp/p+pd[i-1];sm=sm-sm/p+md[i-1];}
+    pdi=st?100*sp/st:0;mdi=st?100*sm/st:0;
+    const s=pdi+mdi;dx.push(s===0?0:100*Math.abs(pdi-mdi)/s);
+  }
+  let a=0;for(let i=0;i<p;i++)a+=dx[i];a/=p;
+  for(let i=p;i<dx.length;i++)a=(a*(p-1)+dx[i])/p;
+  return {adx:a,pdi,mdi};
+}
+function analyze(x){
+  if(x.length<60) throw new Error('Need at least 60 candles. You gave '+x.length+'.');
+  const c=x.map(k=>k.c),n=c.length-1,price=c[n];
+  const e20=ema(c,20),e50=ema(c,50),e200=ema(c,200),e12=ema(c,12),e26=ema(c,26);
+  const macd=c.map((_,i)=>e12[i]-e26[i]);
+  const sg=ema(macd.slice(25),9),hist=macd[n]-sg[n-25];
+  const r=rsi(c)[n],a=atr(x)[n],st=stoch(x),pb=boll(c),ad=adx(x);
+  const votes=[],why=[];
+  const vote=(v,t)=>{votes.push(v);why.push(t);};
+  e20[n]>e50[n]?vote(1,'EMA20 above EMA50: uptrend.'):vote(-1,'EMA20 below EMA50: downtrend.');
+  price>e50[n]?vote(1,'Price above EMA50.'):vote(-1,'Price below EMA50.');
+  if(isFinite(e200[n])) price>e200[n]?vote(1,'Price above EMA200: long-term bullish.'):vote(-1,'Price below EMA200: long-term bearish.');
+  hist>0?vote(1,'MACD momentum positive.'):vote(-1,'MACD momentum negative.');
+  if(r>50&&r<=70)vote(1,'RSI '+r.toFixed(1)+': bullish.');
+  else if(r<50&&r>=30)vote(-1,'RSI '+r.toFixed(1)+': bearish.');
+  else vote(0,'RSI '+r.toFixed(1)+(r>70?': overbought, chasing a buy is risky.':': oversold, chasing a sell is risky.'));
+  if(st.k>st.d&&st.k<80)vote(1,'Stochastic rising ('+st.k.toFixed(0)+').');
+  else if(st.k<st.d&&st.k>20)vote(-1,'Stochastic falling ('+st.k.toFixed(0)+').');
+  else vote(0,'Stochastic '+st.k.toFixed(0)+': no clear edge.');
+  if(pb>0.5&&pb<1)vote(1,'Price in upper half of Bollinger Bands.');
+  else if(pb<0.5&&pb>0)vote(-1,'Price in lower half of Bollinger Bands.');
+  else vote(0,'Price outside Bollinger Bands: stretched, reversal risk.');
+  const strong=ad.adx>=20;
+  if(strong)vote(ad.pdi>ad.mdi?1:-1,'ADX '+ad.adx.toFixed(0)+': strong trend, '+(ad.pdi>ad.mdi?'buyers':'sellers')+' lead.');
+  else vote(0,'ADX '+ad.adx.toFixed(0)+': weak trend, market is ranging.');
+  const bull=votes.filter(v=>v>0).length,bear=votes.filter(v=>v<0).length,tot=votes.length;
+  const score=bull-bear,conf=Math.round(Math.max(bull,bear)/tot*100);
+  let signal='WAIT';
+  if(score>0&&conf>=65&&strong&&r<=70&&pb<1)signal='BUY';
+  else if(score<0&&conf>=65&&strong&&r>=30&&pb>0)signal='SELL';
+  if(signal==='WAIT')why.push('Not enough indicators agree, or the trend is weak. Waiting is a valid choice.');
+  const d=score<0?-1:1;
+  let sl=price-d*1.5*a;
+  const w=x.slice(-10);
+  if(d===1){const sw=Math.min(...w.map(k=>k.l))-.25*a;if(price-sw>=a&&price-sw<=2.5*a)sl=sw;}
+  else{const sw=Math.max(...w.map(k=>k.h))+.25*a;if(sw-price>=a&&sw-price<=2.5*a)sl=sw;}
+  const R=Math.abs(price-sl);
+  const res={signal,score,conf,why,entry:price,sl,tp1:price+d*R,tp2:price+d*2*R,tp3:price+d*3*R,rsi:r,atr:a,e20,e50};
+  const lv=x.slice(-60);
+  if(signal==='BUY'){const hi=Math.max(...lv.map(k=>k.h));if(hi>price&&hi<res.tp3)why.push('Recent high at '+hi.toPrecision(6)+' is below TP3: price may stall there, consider booking profit at TP2.');}
+  if(signal==='SELL'){const lo=Math.min(...lv.map(k=>k.l));if(lo<price&&lo>res.tp3)why.push('Recent low at '+lo.toPrecision(6)+' is above TP3: price may stall there, consider booking profit at TP2.');}
+  return res;
+}
+function backtest(x){
+  let t=0,w=0,R=0;
+  for(let i=59;i<x.length-1;i++){
+    const r=analyze(x.slice(0,i+1));
+    if(r.signal==='WAIT')continue;
+    const d=r.signal==='BUY'?1:-1,end=Math.min(x.length-1,i+30);
+    let out=0,j=i+1;
+    for(;j<=end;j++){
+      const sl=d===1?x[j].l<=r.sl:x[j].h>=r.sl,tp=d===1?x[j].h>=r.tp2:x[j].l<=r.tp2;
+      if(sl){out=-1;break;}
+      if(tp){out=2;break;}
+    }
+    t++;if(out>0)w++;R+=out;i=Math.min(j,end);
+  }
+  return {t,w,R};
+}
+/* ---- LOGIC END ---- */
+
+const $=id=>document.getElementById(id);
+const fmt=v=>Math.abs(v)>=100?v.toFixed(2):v.toPrecision(5);
+
+function draw(x,res){
+  const N=Math.min(60,x.length),off=x.length-N,v=x.slice(off);
+  const W=720,H=340,pl=8,pr=84,pt=10,pb=18;
+  const show=res.signal!=='WAIT';
+  const lv=show?[res.entry,res.sl,res.tp1,res.tp2,res.tp3]:[res.entry];
+  let hi=Math.max(...v.map(k=>k.h),...lv),lo=Math.min(...v.map(k=>k.l),...lv);
+  const pad=(hi-lo)*.04;hi+=pad;lo-=pad;
+  const Y=p=>pt+(hi-p)/(hi-lo)*(H-pt-pb),bw=(W-pl-pr)/N;
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const up=css('--buy'),dn=css('--sell'),mu=css('--muted'),ac=css('--accent'),wt=css('--wait');
+  let s='';
+  v.forEach((k,i)=>{
+    const cx=pl+bw*i+bw/2,col=k.c>=k.o?up:dn;
+    s+=`<line x1="${cx}" x2="${cx}" y1="${Y(k.h)}" y2="${Y(k.l)}" stroke="${col}"/>`;
+    s+=`<rect x="${cx-bw*.33}" width="${bw*.66}" y="${Y(Math.max(k.o,k.c))}" height="${Math.max(1,Math.abs(Y(k.o)-Y(k.c)))}" fill="${col}"/>`;
+  });
+  const line=(arr,col)=>{let d='';arr.slice(off).forEach((y,i)=>{if(isFinite(y))d+=(d?'L':'M')+(pl+bw*i+bw/2)+' '+Y(y)});return `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.5"/>`};
+  s+=line(res.e20,ac)+line(res.e50,wt);
+  const lab=(p,t,col)=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(p)}" y2="${Y(p)}" stroke="${col}" stroke-dasharray="5 4"/><text x="${W-pr+4}" y="${Y(p)+4}" fill="${col}" font-size="12">${t} ${fmt(p)}</text>`;
+  s+=lab(res.entry,'Entry',mu);
+  if(show){s+=lab(res.tp1,'TP1',up)+lab(res.tp2,'TP2',up)+lab(res.tp3,'TP3',up)+lab(res.sl,'SL',dn);}
+  s+=`<text x="${pl+4}" y="${H-4}" fill="${ac}" font-size="11">EMA20</text><text x="${pl+52}" y="${H-4}" fill="${wt}" font-size="11">EMA50</text>`;
+  const svg=$('chart');svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=s;
+}
+
+let last=null,news=null;
+function renderFinal(){
+  const f=$('final');
+  if(!last){f.textContent='';return;}
+  const s=last.res.signal;
+  if(!news){f.textContent='Technical signal only. Run the news check below to confirm it.';f.style.color='var(--muted)';return;}
+  let t,col='var(--text)';
+  if(s==='WAIT')t='Final: WAIT. Chart has no clear setup (news is '+news.sent.toLowerCase()+').';
+  else if((s==='BUY'&&news.sent==='BEARISH')||(s==='SELL'&&news.sent==='BULLISH')){t='Final: WAIT. News is '+news.sent.toLowerCase()+' and conflicts with the chart signal.';col='var(--wait)';}
+  else if((s==='BUY'&&news.sent==='BULLISH')||(s==='SELL'&&news.sent==='BEARISH')){t='Final: '+s+' confirmed. News agrees with the chart.';col=s==='BUY'?'var(--buy)':'var(--sell)';}
+  else t='Final: '+s+'. News is neutral, so the chart signal stands.';
+  f.textContent=t;f.style.color=col;
+}
+function run(){
+  $('err').textContent='';
+  try{
+    const x=parseCandles($('data').value);
+    const res=analyze(x);
+    const bt=backtest(x);
+    last={x,res};
+    $('out').hidden=false;
+    const v=$('verdict');v.textContent=res.signal;v.className='verdict '+res.signal;
+    const none=res.signal==='WAIT';
+    $('entry').textContent=fmt(res.entry);
+    $('conf').textContent=res.conf+'%';
+    for(const k of ['sl','tp1','tp2','tp3'])$(k).textContent=none?'-':fmt(res[k]);
+    $('why').innerHTML='';
+    for(const t of res.why){const li=document.createElement('li');li.textContent=t;$('why').appendChild(li);}
+    $('bt').textContent=bt.t===0
+      ?'The same rules gave no trades on this data.'
+      :`The same rules gave ${bt.t} trades on this data. ${bt.w} reached TP2 (${Math.round(bt.w/bt.t*100)}%). Average result: ${(bt.R/bt.t).toFixed(2)}R per trade.`+(bt.t<20?' That is too few trades to trust. Use more candles.':'')+' Past results do not guarantee the future.';
+    draw(x,res);renderFinal();
+  }catch(e){$('err').textContent=e.message;$('out').hidden=true;last=null;}
+}
+function sample(){
+  let p=100,seed=7,rows=['date,open,high,low,close'];
+  const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(let i=0;i<250;i++){
+    const o=p,c=o*(1+(rnd()-.46)*.02),h=Math.max(o,c)*(1+rnd()*.006),l=Math.min(o,c)*(1-rnd()*.006);
+    rows.push(`D${i+1},${o.toFixed(2)},${h.toFixed(2)},${l.toFixed(2)},${c.toFixed(2)}`);p=c;
+  }
+  $('data').value=rows.join('\n');
+}
+$('go').onclick=run;
+$('sample').onclick=()=>{sample();run();};
+$('f').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('data').value=r.result;run();};r.readAsText(f);};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(last)draw(last.x,last.res);});
+
+/* ---- news (Claude with web search) ---- */
+const LANGS={
+  gu:{n:'Gujarati',BULLISH:'તેજી (Bullish)',BEARISH:'મંદી (Bearish)',NEUTRAL:'તટસ્થ (Neutral)'},
+  hi:{n:'Hindi',BULLISH:'तेजी (Bullish)',BEARISH:'मंदी (Bearish)',NEUTRAL:'तटस्थ (Neutral)'},
+  en:{n:'English',BULLISH:'Bullish',BEARISH:'Bearish',NEUTRAL:'Neutral'}
+};
+const MODEL_DEFAULT='claude-sonnet-5-5';
+const blobToB64=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=()=>rej(new Error('Could not read the image.'));fr.readAsDataURL(b);});
+async function sampler(prompt,opts={}){
+  let key='';try{key=localStorage.getItem('apiKey')||'';}catch(e){}
+  if(!key)throw new Error('\u0aaa\u0ab9\u0ac7\u0ab2\u0abe \u0a89\u0aaa\u0ab0 Settings \u0aae\u0abe\u0a82 API key \u0aa8\u0abe\u0a96\u0ac0\u0aa8\u0ac7 Save \u0a95\u0ab0\u0acb.');
+  const content=[];
+  for(const b of opts.images||[])content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await blobToB64(b)}});
+  content.push({type:'text',text:prompt});
+  let model=MODEL_DEFAULT;try{model=localStorage.getItem('model')||MODEL_DEFAULT;}catch(e){}
+  const body={model,max_tokens:2000,messages:[{role:'user',content}]};
+  if(opts.webSearch)body.tools=[{type:'web_search_20250305',name:'web_search',max_uses:5}];
+  let res,j;
+  try{
+    res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)});
+    j=await res.json();
+  }catch(e){throw new Error('Network error. Check your internet and try again.');}
+  if(!res.ok)throw new Error((j&&j.error&&j.error.message)||('Error '+res.status));
+  const text=[],sources=[];
+  for(const b of j.content||[]){
+    if(b.type==='text'){text.push(b.text);(b.citations||[]).forEach(c=>{if(c.url&&!sources.some(s=>s.url===c.url))sources.push({url:c.url,title:c.title});});}
+  }
+  return {text:text.join(''),sources};
+}
+try{$('apiKey').value=localStorage.getItem('apiKey')||'';$('model').value=localStorage.getItem('model')||MODEL_DEFAULT;}catch(e){$('model').value=MODEL_DEFAULT;}
+$('saveSet').onclick=()=>{
+  try{
+    localStorage.setItem('apiKey',$('apiKey').value.trim());
+    localStorage.setItem('model',$('model').value.trim()||MODEL_DEFAULT);
+    $('setMsg').textContent='Saved.';
+  }catch(e){$('setMsg').textContent='Could not save on this device.';}
+};
+$('newsGo').onclick=async()=>{
+  const asset=$('asset').value.trim();
+  $('newsErr').textContent='';
+  if(!asset){$('newsErr').textContent='Type the asset or market first.';return;}
+  const btn=$('newsGo');btn.disabled=true;btn.textContent='Searching news...';
+  const today=new Date().toISOString().slice(0,10);
+  const prompt=`Today is ${today}. Asset: ${asset}. Search the latest world and market news from the last few days that can move this asset: central banks and interest rates, inflation, wars and geopolitics, regulation, the US dollar, and major company or sector news. Reply in exactly this format and nothing else:
+SENTIMENT: BULLISH or BEARISH or NEUTRAL
+CONFIDENCE: a number from 0 to 100
+- 4 to 6 lines, each one short fact from the news with its likely impact on ${asset}
+Write these lines in ${LANGS[$('lang').value].n}. Keep the words SENTIMENT, BULLISH, BEARISH, NEUTRAL and CONFIDENCE in English exactly as shown.`;
+  try{
+    const r=await sampler(prompt,{webSearch:true});
+    const t=r.text||'';
+    const m=t.match(/SENTIMENT:\s*(BULLISH|BEARISH|NEUTRAL)/i);
+    if(!m)throw new Error('Could not read the news result. Try again.');
+    const c=t.match(/CONFIDENCE:\s*(\d+)/i);
+    news={sent:m[1].toUpperCase()};
+    const tag=$('nTag');tag.textContent=LANGS[$('lang').value][news.sent];tag.className='tag '+news.sent;
+    $('nConf').textContent=c?'(confidence '+c[1]+'%)':'';
+    $('nList').innerHTML='';
+    t.split(/\r?\n/).filter(l=>/^\s*[-*•]/.test(l)).forEach(l=>{const li=document.createElement('li');li.textContent=l.replace(/^\s*[-*•]\s*/,'');$('nList').appendChild(li);});
+    $('nSrc').innerHTML='';
+    const src=(r.sources||[]).filter(s=>/^https:\/\//.test(s.url)).slice(0,6);
+    $('nSrcLabel').hidden=!src.length;
+    src.forEach(s=>{const li=document.createElement('li'),a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=s.title||s.url;li.appendChild(a);$('nSrc').appendChild(li);});
+    $('newsOut').hidden=false;renderFinal();
+  }catch(e){
+    $('newsErr').textContent=e&&e.code==='not_granted'?'Permission was not given for news search.':(e&&e.message)||'News check failed. Try again.';
+  }finally{btn.disabled=false;btn.textContent='Analyze news';}
+};
+/* ---- screenshot ---- */
+let shotBlob=null;
+function toBlob(file){
+  return new Promise((res,rej)=>{
+    const img=new Image(),u=URL.createObjectURL(file);
+    img.onload=()=>{
+      const s=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');
+      c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
+      c.toBlob(b=>b?res(b):rej(new Error('Could not read the image.')),'image/jpeg',.9);
+    };
+    img.onerror=()=>rej(new Error('Could not read the image.'));
+    img.src=u;
+  });
+}
+$('shotFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $('shotErr').textContent='';
+  try{
+    shotBlob=await toBlob(f);
+    const fr=new FileReader();
+    fr.onload=()=>{const p=$('shotPrev');p.src=fr.result;p.hidden=false;};
+    fr.readAsDataURL(shotBlob);
+  }catch(er){shotBlob=null;$('shotErr').textContent=er.message;}
+};
+$('shotGo').onclick=async()=>{
+  $('shotErr').textContent='';
+  if(!shotBlob){$('shotErr').textContent='Upload a chart screenshot first.';return;}
+  const btn=$('shotGo');btn.disabled=true;btn.textContent='Reading chart...';
+  const link=$('shotLink').value.trim();
+  const prompt=`You are a careful technical analyst. Read this trading chart screenshot.${link?' The user also gave this chart link as a hint only, you cannot open it: '+link:''}
+Use only what is visible: price axis, candles, indicators. Read price levels from the price axis as exactly as you can. If the chart is unreadable or has no price axis, reply SIGNAL: WAIT and explain why. Reply in exactly this format and nothing else:
+SIGNAL: BUY or SELL or WAIT
+ASSET: name and timeframe if visible, else unknown
+ENTRY: price
+SL: price
+TP1: price
+TP2: price
+TP3: price
+CONFIDENCE: a number from 0 to 100
+- 4 to 6 short lines on trend, support and resistance, patterns and the indicator readings you can see
+For WAIT write - for the prices. Put SL at a logical swing level and TP1, TP2, TP3 at about 1R, 2R and 3R from entry.
+Write the bullet lines in ${LANGS[$('lang').value].n}. Keep the labels SIGNAL, ASSET, ENTRY, SL, TP1, TP2, TP3 and CONFIDENCE in English exactly as shown.`;
+  try{
+    const r=await sampler(prompt,{images:[shotBlob],modelTier:'complex'});
+    const t=r.text||'';
+    const m=t.match(/SIGNAL:\s*(BUY|SELL|WAIT)/i);
+    if(!m)throw new Error('Could not read the result. Try a clearer screenshot.');
+    const get=k=>{const q=t.match(new RegExp('^\\s*'+k+':\\s*(.+)$','im'));return q?q[1].trim():'-';};
+    const sig=m[1].toUpperCase(),v=$('sVerdict');
+    v.textContent=sig;v.className='verdict '+sig;
+    $('sAsset').textContent=get('ASSET');
+    $('sEntry').textContent=get('ENTRY');$('sSl').textContent=get('SL');
+    $('sTp1').textContent=get('TP1');$('sTp2').textContent=get('TP2');$('sTp3').textContent=get('TP3');
+    const cf=get('CONFIDENCE').match(/\d+/);$('sConf').textContent=cf?cf[0]+'%':'-';
+    $('sWhy').innerHTML='';
+    t.split(/\r?\n/).filter(l=>/^\s*[-*•]\s*\S/.test(l)&&!/^\s*-\s*$/.test(l)).forEach(l=>{const li=document.createElement('li');li.textContent=l.replace(/^\s*[-*•]\s*/,'');$('sWhy').appendChild(li);});
+    const a=get('ASSET');
+    if(a&&a!=='-'&&!/unknown/i.test(a)&&!$('asset').value.trim())$('asset').value=a.replace(/\s*[,(].*$/,'').trim();
+    $('shotOut').hidden=false;
+  }catch(e){
+    $('shotErr').textContent=(e&&e.message)||'Screenshot analysis failed. Try again.';
+  }finally{btn.disabled=false;btn.textContent='Analyze screenshot';}
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
